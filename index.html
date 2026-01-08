@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>مازن شات</title>
+
+<style>
+body {
+  margin: 0;
+  background: #0f172a;
+  color: #e5e7eb;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+  padding: 15px;
+}
+
+h2 {
+  text-align: center;
+  color: #38bdf8;
+}
+
+#chat {
+  height: 350px;
+  overflow-y: auto;
+  background: #020617;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.msg {
+  margin-bottom: 10px;
+}
+
+.msg b {
+  color: #22d3ee;
+}
+
+.msg img,
+.msg video {
+  max-width: 100%;
+  border-radius: 10px;
+  margin-top: 5px;
+}
+
+input, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 10px;
+  border: none;
+}
+
+input {
+  background: #020617;
+  color: #fff;
+  border: 1px solid #1e293b;
+}
+
+button {
+  background: #38bdf8;
+  color: #000;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0ea5e9;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>💬 مازن شات</h2>
+
+<div id="nameBox">
+  <input id="username" placeholder="اكتب اسمك">
+  <button onclick="saveName()">دخول الشات</button>
+</div>
+
+<div id="chatBox" style="display:none;">
+  <div id="chat"></div>
+
+  <input id="message" placeholder="اكتب رسالة (اختياري)">
+  <input type="file" id="file" accept="image/*,video/*">
+  <button onclick="sendMessage()">إرسال</button>
+</div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+/* 🔥 Firebase Config */
+const firebaseConfig = {
+  apiKey: "AIzaSyAQdBLIQBOvFryqyzx0s7mO6MGmzoegW_8",
+  authDomain: "mazen-chat-41b7e.firebaseapp.com",
+  projectId: "mazen-chat-41b7e",
+  storageBucket: "mazen-chat-41b7e.firebasestorage.app",
+  messagingSenderId: "437145738062",
+  appId: "1:437145738062:web:06e35ddefdc931a1399c1f"
+};
+
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+const chat = document.getElementById("chat");
+const nameBox = document.getElementById("nameBox");
+const chatBox = document.getElementById("chatBox");
+
+/* 👤 حفظ الاسم */
+window.saveName = () => {
+  const name = username.value.trim();
+  if (!name) return alert("اكتب اسمك");
+  localStorage.setItem("name", name);
+  nameBox.style.display = "none";
+  chatBox.style.display = "block";
+};
+
+/* 💬 عرض الرسائل */
+const q = query(collection(db, "messages"), orderBy("time"));
+onSnapshot(q, snap => {
+  chat.innerHTML = "";
+  snap.forEach(doc => {
+    const m = doc.data();
+    let media = "";
+
+    if (m.type === "image") {
+      media = `<img src="${m.url}">`;
+    }
+    if (m.type === "video") {
+      media = `<video controls src="${m.url}"></video>`;
+    }
+
+    chat.innerHTML += `
+      <div class="msg">
+        <b>${m.name}:</b> ${m.text || ""}
+        ${media}
+      </div>
+    `;
+  });
+  chat.scrollTop = chat.scrollHeight;
+});
+
+/* 📩 إرسال نص + صورة/فيديو */
+window.sendMessage = async () => {
+  const text = message.value.trim();
+  const fileInput = document.getElementById("file");
+  const file = fileInput.files[0];
+  const name = localStorage.getItem("name");
+
+  if (!text && !file) return;
+
+  let data = {
+    name,
+    text,
+    time: Date.now()
+  };
+
+  if (file) {
+    const fileRef = ref(
+      storage,
+      "files/" + Date.now() + "_" + file.name
+    );
+
+    await uploadBytes(fileRef, file);
+    const url = await getDownloadURL(fileRef);
+
+    data.url = url;
+    data.type = file.type.startsWith("video") ? "video" : "image";
+  }
+
+  await addDoc(collection(db, "messages"), data);
+
+  // 🧹 تنظيف بعد الإرسال
+  message.value = "";
+  fileInput.value = "";
+};
+
+/* 🔄 دخول مباشر لو الاسم محفوظ */
+if (localStorage.getItem("name")) {
+  nameBox.style.display = "none";
+  chatBox.style.display = "block";
+}
+</script>
+
+</body>
+</html>
